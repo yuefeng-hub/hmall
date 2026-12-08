@@ -46,3 +46,42 @@ CREATE TABLE IF NOT EXISTS user_token (
     expires_at  TIMESTAMP     NOT NULL,
     create_time TIMESTAMP     NOT NULL
 );
+
+-- ==================== 会员体系 ====================
+-- 等级配置：min_growth 为升级门槛，discount 为结算折扣（1.00 = 无折扣）
+-- 门槛按「消费 1 元 = 1 成长值」设计：买一台 800 元手机即金卡，演示友好
+CREATE TABLE IF NOT EXISTS member_level (
+    level_id   INT           PRIMARY KEY,
+    name       VARCHAR(20)   NOT NULL,
+    min_growth INT           NOT NULL,
+    discount   DECIMAL(4,2)  NOT NULL,
+    color      VARCHAR(20),
+    icon       VARCHAR(10),
+    benefits   VARCHAR(500)
+);
+
+-- 幂等种子：老库/新库重复启动都不会把运营配置覆盖回初始值
+INSERT INTO member_level (level_id, name, min_growth, discount, color, icon, benefits)
+SELECT 1, '普通会员', 0, 1.00, '#9aa2b1', '○', '基础会员服务|每日签到领积分'
+WHERE NOT EXISTS (SELECT 1 FROM member_level WHERE level_id = 1);
+INSERT INTO member_level (level_id, name, min_growth, discount, color, icon, benefits)
+SELECT 2, '银卡会员', 200, 0.95, '#aeb8c8', '◈', '全场95折|签到双倍积分|专属客服'
+WHERE NOT EXISTS (SELECT 1 FROM member_level WHERE level_id = 2);
+INSERT INTO member_level (level_id, name, min_growth, discount, color, icon, benefits)
+SELECT 3, '金卡会员', 800, 0.90, '#e8b64c', '★', '全场9折|优先发货|生日礼包|专属客服'
+WHERE NOT EXISTS (SELECT 1 FROM member_level WHERE level_id = 3);
+INSERT INTO member_level (level_id, name, min_growth, discount, color, icon, benefits)
+SELECT 4, '钻石会员', 2000, 0.85, '#7c5cff', '◆', '全场85折|免运费|VIP客服|新品优先购|生日礼包'
+WHERE NOT EXISTS (SELECT 1 FROM member_level WHERE level_id = 4);
+
+-- 用户会员状态：growth 累计只增不减（升级后不降级），points 可用于后续兑换
+CREATE TABLE IF NOT EXISTS user_member (
+    user_id     BIGINT PRIMARY KEY,
+    level_id    INT           NOT NULL DEFAULT 1,
+    growth      INT           NOT NULL DEFAULT 0,
+    points      INT           NOT NULL DEFAULT 0,
+    signin_days INT           NOT NULL DEFAULT 0,
+    last_signin DATE,
+    create_time TIMESTAMP     NOT NULL,
+    update_time TIMESTAMP     NOT NULL
+);

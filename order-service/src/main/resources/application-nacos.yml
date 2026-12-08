@@ -18,3 +18,4 @@ hmall:
   remote:
     item-url: http://item-service
     cart-url: http://cart-service
+    user-url: http://user-service

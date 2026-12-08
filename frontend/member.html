@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>会员中心 · 黑马商城</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="member-body">
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="tb-left">
+      <a class="tb-accent" href="index.html">← 返回商城</a>
+      <i class="tb-sep"></i>
+      <span class="tb-hi">你好，<b id="tbUser">--</b></span>
+    </div>
+    <div class="tb-right">
+      <a class="tb-link" href="index.html">商城首页</a>
+      <i class="tb-sep"></i>
+      <a class="tb-link" href="recharge.html">我的钱包</a>
+      <i class="tb-sep"></i>
+      <button class="tb-link" id="logoutBtn">退出登录</button>
+    </div>
+  </div>
+</div>
+
+<main class="member-page">
+  <div class="member-head">
+    <h1>会员中心</h1>
+    <p>每消费 1 元累计 1 成长值 · 等级越高，全场折扣越大</p>
+  </div>
+
+  <!-- 会员卡 -->
+  <section class="m-card" id="memberCard">
+    <div class="m-card-shine"></div>
+    <div class="m-card-top">
+      <div class="m-brand">黑马商城 <span>VIP CLUB</span></div>
+      <div class="m-level-tag" id="mLevelTag">普通会员</div>
+    </div>
+    <div class="m-card-mid">
+      <div class="m-avatar" id="mAvatar">–</div>
+      <div class="m-who">
+        <b id="mUsername">--</b>
+        <span id="mLevelLine">○ 普通会员</span>
+      </div>
+      <div class="m-discount">
+        <b id="mDiscount">1.0</b><span>折</span>
+      </div>
+    </div>
+    <div class="m-card-bottom">
+      <div><span>累计成长值</span><b id="mGrowth">0</b></div>
+      <div><span>可用积分</span><b id="mPoints">0</b></div>
+      <div><span>累计签到</span><b id="mSigninDays">0 天</b></div>
+    </div>
+  </section>
+
+  <!-- 成长进度 + 签到 -->
+  <div class="m-row">
+    <section class="m-panel glass m-progress">
+      <h2><i>&#128200;</i> 成长进度</h2>
+      <div class="m-prog-top">
+        <span id="mProgLabel">正在加载…</span>
+        <b id="mProgPct">0%</b>
+      </div>
+      <div class="m-prog-bar"><i id="mProgFill"></i></div>
+      <div class="m-prog-foot">
+        <span id="mCurMin">当前等级</span>
+        <span id="mNextName">下一等级</span>
+      </div>
+      <p class="m-hint">购物每消费 1 元 +1 成长值；每日签到 +10 成长值、+10 积分。成长值只增不减，升级后不会降级。</p>
+    </section>
+
+    <section class="m-panel glass m-signin">
+      <h2><i>&#128197;</i> 每日签到</h2>
+      <div class="m-signin-body">
+        <div class="m-cal">&#128197;</div>
+        <div>
+          <p>已连续签到 <b id="mDays">0</b> 天</p>
+          <p class="m-hint">每次签到 +10 成长值 +10 积分</p>
+        </div>
+      </div>
+      <button class="btn small primary" id="signinBtn">今日签到</button>
+    </section>
+  </div>
+
+  <!-- 等级权益 -->
+  <section class="m-panel glass m-levels">
+    <h2><i>&#127881;</i> 会员等级与权益</h2>
+    <div class="m-level-grid" id="levelGrid"></div>
+    <p class="m-hint m-rule">折扣在下单时自动生效，按折后金额结算；订单明细仍保留商品原价，可在订单里看到「会员已省」。</p>
+  </section>
+</main>
+
+<script src="session.js"></script>
+<script src="member.js"></script>
+<script src="kefu.js"></script>
+</body>
+</html>

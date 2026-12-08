@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,6 +51,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private String itemUrl;
     @Value("${hmall.remote.cart-url}")
     private String cartUrl;
+    @Value("${hmall.remote.user-url}")
+    private String userUrl;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -68,11 +71,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .collect(Collectors.toMap(ItemDTO::getId, Function.identity(), (a, b) -> a));
         validateItems(quantities, itemMap);
         BigDecimal total = OrderServiceImpl.calculateTotal(quantities, itemMap);
+        // 会员折扣：服务端商品价算完原价后再打折；明细仍记原价，前端可算「已省多少」
+        BigDecimal payFee = total.multiply(queryDiscount(userId)).setScale(2, RoundingMode.HALF_UP);
 
         // 3. 创建订单（主表 + 明细，同一个本地事务）
         Order order = new Order();
         order.setUserId(userId);
-        order.setTotalFee(total);
+        order.setTotalFee(payFee);
         order.setPayType(1);
         order.setStatus(1);
         order.setAddress(dto.getAddress());
@@ -226,6 +231,25 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         return total;
     }
 
+    /** 查会员折扣；用户服务不可达或查不到时按原价，不能挡住下单 */
+    private BigDecimal queryDiscount(Long userId) {
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-User-Id", String.valueOf(userId));
+            ResponseEntity<BigDecimal> resp = restTemplate.exchange(
+                    userUrl + "/members/discount", HttpMethod.GET,
+                    new HttpEntity<>(headers), BigDecimal.class);
+            BigDecimal d = resp.getBody();
+            if (d == null || d.compareTo(BigDecimal.ZERO) <= 0 || d.compareTo(BigDecimal.ONE) > 0) {
+                return BigDecimal.ONE;
+            }
+            return d;
+        } catch (Exception e) {
+            log.warn("查询会员折扣失败，按原价结算: userId={}, {}", userId, e.getMessage());
+            return BigDecimal.ONE;
+        }
+    }
+
     private List<ItemDTO> queryItems(List<Long> ids) {
         ResponseEntity<List<ItemDTO>> resp = restTemplate.exchange(
                 itemUrl + "/items?ids={ids}", HttpMethod.GET, null,
@@ -346,6 +370,24 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
         order.setUpdateTime(LocalDateTime.now());
         updateById(order);
+
+        // 支付成功按实付金额累加成长值（1 元 = 1 成长值）。
+        // 失败只记日志，不回滚已经支付的订单；上面的状态幂等判断保证不会重复累加。
+        if (status != null && status == 2 && order.getTotalFee() != null && order.getUserId() != null) {
+            int growth = order.getTotalFee().setScale(0, RoundingMode.HALF_UP).intValue();
+            if (growth > 0) {
+                try {
+                    HttpHeaders h = new HttpHeaders();
+                    h.set("X-User-Id", String.valueOf(order.getUserId()));
+                    restTemplate.exchange(
+                            userUrl + "/members/growth?userId={uid}&growth={g}&points={p}",
+                            HttpMethod.POST, new HttpEntity<>(h), Boolean.class,
+                            Map.of("uid", order.getUserId(), "g", growth, "p", growth));
+                } catch (Exception e) {
+                    log.warn("累加会员成长值失败 orderId={}: {}", id, e.getMessage());
+                }
+            }
+        }
     }
 
     private OrderDTO toDTO(Order order, List<OrderDetail> details) {

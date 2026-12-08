@@ -1729,3 +1729,147 @@ body::after {
   .kefu-tip { display: none; }
   .kf-wrap { max-width: 88%; }
 }
+
+/* ============================================================
+   会员中心 member.html（2026-12-08）
+   选择器统一 m- / member- 前缀，放在文件末尾不碰前面的响应式断点
+   ============================================================ */
+.member-page { max-width: var(--wrap); margin: 26px auto 70px; }
+.member-head { text-align: center; margin-bottom: 20px; }
+.member-head h1 { font-size: 32px; font-weight: 800; letter-spacing: .5px; }
+.member-head p { margin-top: 6px; color: var(--ink-3); font-size: 14px; }
+
+/* 会员卡：深色金属质感，等级色由 JS 写进 --lv */
+.m-card {
+  --lv: #e8b64c;
+  position: relative; overflow: hidden;
+  border-radius: 20px; padding: 24px 30px 22px;
+  background: linear-gradient(125deg, #202534, #2c3242 46%, #3b3129);
+  color: #fff; box-shadow: 0 20px 44px rgba(23, 33, 61, .26);
+}
+.m-card-shine {
+  position: absolute; inset: 0; pointer-events: none; opacity: .26;
+  background:
+    radial-gradient(circle at 82% 16%, var(--lv), transparent 46%),
+    radial-gradient(circle at 10% 96%, #fff, transparent 42%);
+}
+.m-card-top, .m-card-mid, .m-card-bottom { position: relative; z-index: 1; }
+.m-card-top { display: flex; align-items: center; justify-content: space-between; }
+.m-brand { font-size: 15px; font-weight: 700; letter-spacing: 1px; }
+.m-brand span { font-size: 11px; opacity: .6; margin-left: 6px; letter-spacing: 2px; }
+.m-level-tag {
+  padding: 5px 14px; border-radius: 20px; font-size: 13px; font-weight: 700;
+  background: var(--lv); color: #1a1a1a;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .35) inset;
+}
+.m-card-mid { display: flex; align-items: center; gap: 14px; margin: 22px 0 20px; }
+.m-avatar {
+  width: 56px; height: 56px; border-radius: 50%; flex: 0 0 auto;
+  background: rgba(255, 255, 255, .14); display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .28) inset;
+}
+.m-who { flex: 1; min-width: 0; }
+.m-who b { display: block; font-size: 20px; font-weight: 700; }
+.m-who span { display: block; margin-top: 4px; font-size: 13px; opacity: .82; }
+.m-discount { text-align: right; }
+.m-discount b { font-size: 42px; font-weight: 800; line-height: 1; font-style: italic; }
+.m-discount span { font-size: 14px; margin-left: 2px; opacity: .8; }
+.m-card-bottom {
+  display: flex; gap: 36px; padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, .16);
+}
+.m-card-bottom > div { display: flex; flex-direction: column; gap: 4px; }
+.m-card-bottom span { font-size: 12px; opacity: .65; }
+.m-card-bottom b { font-size: 20px; font-weight: 700; }
+
+.m-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; margin-top: 18px; }
+.m-panel {
+  border-radius: var(--radius); padding: 20px 22px;
+  background: rgba(255, 255, 255, .78);
+  -webkit-backdrop-filter: saturate(170%) blur(20px);
+  backdrop-filter: saturate(170%) blur(20px);
+  box-shadow: 0 10px 30px rgba(23, 33, 61, .10), 0 0 0 1px rgba(23, 33, 61, .06);
+}
+.m-panel h2 { font-size: 17px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.m-panel h2 i { font-style: normal; }
+.m-prog-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; margin-bottom: 10px; }
+.m-prog-top b { color: var(--red); font-size: 18px; }
+.m-prog-bar { height: 10px; border-radius: 6px; background: rgba(23, 33, 61, .08); overflow: hidden; }
+.m-prog-bar i { display: block; height: 100%; border-radius: 6px; background: var(--red); transition: width .4s ease; }
+.m-prog-foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--ink-3); }
+.m-hint { margin-top: 12px; font-size: 12px; color: var(--ink-3); line-height: 1.6; }
+.m-signin-body { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.m-cal {
+  width: 52px; height: 52px; border-radius: 14px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center; font-size: 26px;
+  background: linear-gradient(140deg, #ffeee9, #ffe0d8);
+  box-shadow: 0 0 0 1px rgba(225, 37, 27, .12);
+}
+.m-signin-body p { font-size: 14px; }
+.m-signin-body b { color: var(--red); font-size: 18px; }
+.m-signin .m-hint { margin-top: 4px; }
+#signinBtn { width: 100%; }
+#signinBtn[disabled] { background: #f0f1f4; color: var(--ink-3); box-shadow: none; cursor: default; }
+
+.m-levels { margin-top: 18px; }
+.m-level-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.m-lv-card {
+  --lv: #999; position: relative; border-radius: 14px; padding: 16px; opacity: .72;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .95), rgba(250, 250, 252, .8));
+  box-shadow: 0 0 0 1px rgba(23, 33, 61, .07), 0 6px 18px rgba(23, 33, 61, .05);
+}
+.m-lv-card.passed { opacity: .88; }
+.m-lv-card.active {
+  opacity: 1; box-shadow: 0 0 0 2px var(--lv), 0 10px 26px rgba(23, 33, 61, .10);
+}
+.m-lv-head { display: flex; align-items: center; gap: 8px; }
+.m-lv-icon {
+  width: 26px; height: 26px; border-radius: 50%; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #fff; background: var(--lv);
+}
+.m-lv-head b { font-size: 15px; }
+.m-lv-head em {
+  margin-left: auto; font-size: 11px; font-style: normal; padding: 2px 8px;
+  border-radius: 10px; background: var(--lv); color: #fff;
+}
+.m-lv-head em.ok { background: rgba(23, 33, 61, .08); color: var(--ink-3); }
+.m-lv-discount { margin-top: 12px; font-size: 26px; font-weight: 800; color: var(--lv); }
+.m-lv-discount small { font-size: 12px; font-weight: 500; }
+.m-lv-need { margin-top: 2px; font-size: 12px; color: var(--ink-3); }
+.m-lv-benefits { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 5px; }
+.m-benefit {
+  font-size: 11px; padding: 3px 7px; border-radius: 5px;
+  background: rgba(23, 33, 61, .05); color: var(--ink-2);
+}
+.m-rule { margin-top: 16px; border-top: 1px solid rgba(23, 33, 61, .07); padding-top: 12px; }
+
+/* 首页用户卡上的等级小标签 */
+.uc-level {
+  display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px;
+  color: var(--red-dark); background: rgba(225, 37, 27, .09);
+  box-shadow: 0 0 0 1px rgba(225, 37, 27, .14);
+}
+.uc-tip a { color: var(--ink-3); }
+.uc-tip a:hover { color: var(--red); }
+.uc-actions .btn { text-align: center; line-height: 1.5; padding: 5px 4px; }
+.member-saved {
+  font-style: normal; font-size: 12px; color: var(--red);
+  background: rgba(225, 37, 27, .08); border-radius: 5px; padding: 2px 6px;
+  box-shadow: 0 0 0 1px rgba(225, 37, 27, .12);
+}
+
+@media (max-width: 980px) {
+  .m-level-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .member-page { margin: 16px auto 50px; }
+  .member-head h1 { font-size: 26px; }
+  .m-card { padding: 20px; }
+  .m-discount b { font-size: 32px; }
+  .m-card-bottom { gap: 20px; }
+  .m-row { grid-template-columns: 1fr; }
+  .m-level-grid { grid-template-columns: 1fr; }
+  .m-panel { padding: 16px; }
+}

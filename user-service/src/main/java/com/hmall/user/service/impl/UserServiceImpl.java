@@ -18,6 +18,7 @@ import com.hmall.user.mapper.RechargeRecordMapper;
 import com.hmall.user.mapper.UserMapper;
 import com.hmall.user.security.TokenStore;
 import com.hmall.user.service.EmailCodeService;
+import com.hmall.user.service.MemberService;
 import com.hmall.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
@@ -63,6 +64,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private final TokenStore tokenStore;
     private final RechargeRecordMapper recordMapper;
     private final EmailCodeService emailCodeService;
+    private final MemberService memberService;
 
     @Override
     public UserDTO queryById(Long id) {
@@ -175,6 +177,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setBalance(NEW_USER_BONUS);
         user.setStatus("正常");
         save(user);
+
+        // 注册即成为会员：送 100 成长值 + 50 积分，第一次进会员中心就能看到进度
+        memberService.initMember(user.getId());
 
         return toLoginVO(user);
     }

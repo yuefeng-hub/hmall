@@ -643,6 +643,9 @@ function renderOrders() {
       </div>`;
     }).join('');
     const time = o.createTime ? String(o.createTime).replace('T', ' ').slice(0, 19) : '';
+    // 明细记的是原价，实付是折后价，差额就是会员省下的钱
+    const origin = (o.details || []).reduce((sum, d) => sum + Number(d.price || 0) * Number(d.num || 0), 0);
+    const saved = origin - Number(o.totalFee || 0);
     return `<div class="order-card">
       <div class="order-head">
         <span>订单号：${o.id}${time ? ' · ' + time : ''}</span>
@@ -650,7 +653,7 @@ function renderOrders() {
       </div>
       <div class="order-body">${details}</div>
       <div class="order-total">
-        <span>合计：<b>¥${money(o.totalFee)}</b></span>
+        <span>合计：<b>¥${money(o.totalFee)}</b>${saved > 0.01 ? ` <em class="member-saved">会员已省 ¥${money(saved)}</em>` : ''}</span>
         <div class="order-actions">
           ${o.status === 1 ? `<button class="btn small" data-cancel="${o.id}">取消订单</button>` : ''}
           ${o.status === 1 ? `<button class="btn small primary" data-pay="${o.id}">去支付</button>` : ''}
@@ -731,6 +734,16 @@ async function refreshBalance() {
   // 同步回本地会话，充值页返回后余额立刻是对的
   const s = Hmall.get();
   if (s) { s.balance = user.balance; Hmall.set(s); }
+
+  // 用户卡上的会员等级标签；会员接口异常时保持默认文案，不影响主页
+  try {
+    const m = await request(API.user, '/members/me');
+    const lv = document.getElementById('ucLevel');
+    if (lv) {
+      const d = Number(m.discount || 1).toFixed(2).replace(/0$/, '');
+      lv.textContent = (m.levelName || '普通会员') + ' ' + d + '折';
+    }
+  } catch (e) { /* 忽略 */ }
 }
 
 // ===== 顶栏：用户信息 / 充值 / 退出 =====

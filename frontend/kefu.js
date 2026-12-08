@@ -511,6 +511,29 @@
     setChips([{ label: '去结算', href: 'index.html#cart' }, { label: '怎么退货' }]);
   }
 
+  async function replyMember() {
+    var m = await H.api(API.user, '/members/me');
+    var d = Number(m.discount || 1).toFixed(2).replace(/0$/, '');
+    var tail = m.growthToNext > 0
+      ? '距 <b>' + esc(m.nextLevelName) + '</b> 还差 <b>' + m.growthToNext + '</b> 成长值'
+      : '已是最高等级，全部权益已解锁';
+    await say('你的会员等级是 <b>' + esc(m.levelName) + '</b>，当前结算 <b>' + d + ' 折</b>。<br>' +
+      '· 成长值 ' + m.growth + '（' + tail + '）<br>' +
+      '· 可用积分 ' + m.points + ' · 累计签到 ' + m.signinDays + ' 天<br>' +
+      '· 权益：' + (m.benefits || []).map(esc).join(' / '));
+    setChips([{ label: '会员中心', href: 'member.html' }, { label: '今日签到' }]);
+  }
+
+  async function replySignin() {
+    try {
+      var m = await H.api(API.user, '/members/signin', { method: 'POST' });
+      await say('签到成功！<b>+10 成长值 +10 积分</b>。当前 <b>' + esc(m.levelName) + '</b>，成长值 ' + m.growth + '。');
+      setChips([{ label: '会员中心', href: 'member.html' }, { label: '我的会员' }]);
+    } catch (e) {
+      await say(e.message || '签到失败');
+    }
+  }
+
   function replyHuman() {
     return say('我是自动客服，真人同事在线时间 <b>9:00–21:00</b>：<br>' +
       '· 客服电话：400-000-0000（演示号码）<br>' +
@@ -572,7 +595,18 @@
       return replyOrders();
     }
 
-    // 4. 余额 / 钱包
+    // 4. 会员：等级 / 成长值 / 积分 / 签到 / 折扣
+    if (/会员|等级|成长值|积分|签到|折扣|vip/.test(t)) {
+      if (/签到/.test(t)) return replySignin();
+      if (/规则|怎么升|权益|几级|有哪些等级/.test(t)) {
+        return say('会员共 4 级：普通 → 银卡（200 成长值，95 折）→ 金卡（800，9 折）→ 钻石（2000，85 折）。<br>' +
+          '购物 1 元 = 1 成长值，每日签到 +10。成长值只增不减。')
+          .then(function () { setChips([{ label: '会员中心', href: 'member.html' }, { label: '我的会员' }]); });
+      }
+      return replyMember();
+    }
+
+    // 5. 余额 / 钱包
     if (/余额|钱包|钱不够|充值|还剩多少/.test(t)) {
       if (/充值|怎么充/.test(t)) {
         return say('点「我的钱包」或下面的按钮就能充值，演示项目是直接加余额，不接真实支付。')

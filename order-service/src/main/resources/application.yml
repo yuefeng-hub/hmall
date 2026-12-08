@@ -36,6 +36,7 @@ hmall:
   remote:
     item-url: http://localhost:8081
     cart-url: http://localhost:8082
+    user-url: http://localhost:8085
   order:
     # 超时未支付订单自动取消（复用 cancelOrder，会回补库存）
     timeout-enabled: true

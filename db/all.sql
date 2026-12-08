@@ -239,3 +239,31 @@ CREATE TABLE IF NOT EXISTS user_token (
     create_time DATETIME      NOT NULL,
     KEY idx_expires (expires_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ============ 会员体系 ============
+CREATE TABLE IF NOT EXISTS member_level (
+    level_id   INT           PRIMARY KEY,
+    name       VARCHAR(20)   NOT NULL,
+    min_growth INT           NOT NULL,
+    discount   DECIMAL(4,2)  NOT NULL,
+    color      VARCHAR(20),
+    icon       VARCHAR(10),
+    benefits   VARCHAR(500)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO member_level (level_id, name, min_growth, discount, color, icon, benefits) VALUES
+ (1, '普通会员', 0,    1.00, '#9aa2b1', '○', '基础会员服务|每日签到领积分'),
+ (2, '银卡会员', 200,  0.95, '#aeb8c8', '◈', '全场95折|签到双倍积分|专属客服'),
+ (3, '金卡会员', 800,  0.90, '#e8b64c', '★', '全场9折|优先发货|生日礼包|专属客服'),
+ (4, '钻石会员', 2000, 0.85, '#7c5cff', '◆', '全场85折|免运费|VIP客服|新品优先购|生日礼包');
+
+CREATE TABLE IF NOT EXISTS user_member (
+    user_id     BIGINT PRIMARY KEY,
+    level_id    INT           NOT NULL DEFAULT 1,
+    growth      INT           NOT NULL DEFAULT 0,
+    points      INT           NOT NULL DEFAULT 0,
+    signin_days INT           NOT NULL DEFAULT 0,
+    last_signin DATE,
+    create_time DATETIME      NOT NULL,
+    update_time DATETIME      NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
