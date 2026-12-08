@@ -1,6 +1,7 @@
 package com.hmall.user.controller;
 
 import com.hmall.user.dto.MemberLevelVO;
+import com.hmall.user.dto.MemberLogVO;
 import com.hmall.user.dto.MemberVO;
 import com.hmall.user.service.MemberService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,5 +50,19 @@ public class MemberController {
                           @RequestParam("growth") int growth,
                           @RequestParam(value = "points", defaultValue = "0") int points) {
         return memberService.addGrowth(userId, growth, points);
+    }
+
+    @Operation(summary = "成长值/积分流水（最近 N 条）")
+    @GetMapping("/logs")
+    public List<MemberLogVO> logs(@RequestHeader(value = "X-User-Id", defaultValue = "1") Long userId,
+                                  @RequestParam(value = "limit", defaultValue = "12") int limit) {
+        return memberService.logs(userId, limit);
+    }
+
+    @Operation(summary = "积分兑换余额（100 积分 = 1 元，返回兑换到的金额）")
+    @PostMapping("/redeem")
+    public BigDecimal redeem(@RequestHeader(value = "X-User-Id", defaultValue = "1") Long userId,
+                             @RequestParam("points") int points) {
+        return memberService.redeem(userId, points);
     }
 }

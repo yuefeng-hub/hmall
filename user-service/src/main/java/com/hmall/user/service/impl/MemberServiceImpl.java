@@ -2,11 +2,16 @@ package com.hmall.user.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.hmall.user.dto.MemberLevelVO;
+import com.hmall.user.dto.MemberLogVO;
 import com.hmall.user.dto.MemberVO;
+import com.hmall.user.entity.MemberGrowthLog;
 import com.hmall.user.entity.MemberLevel;
+import com.hmall.user.entity.User;
 import com.hmall.user.entity.UserMember;
 import com.hmall.user.exception.BizException;
+import com.hmall.user.mapper.MemberGrowthLogMapper;
 import com.hmall.user.mapper.MemberLevelMapper;
+import com.hmall.user.mapper.UserMapper;
 import com.hmall.user.mapper.UserMemberMapper;
 import com.hmall.user.service.MemberService;
 import lombok.RequiredArgsConstructor;
@@ -17,8 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -35,9 +42,14 @@ public class MemberServiceImpl implements MemberService {
     /** 签到：10 成长值 + 10 积分 */
     private static final int SIGNIN_GROWTH = 10;
     private static final int SIGNIN_POINTS = 10;
+    /** 积分兑换：100 积分 = 1 元，最少 100 积分起兑 */
+    private static final int POINTS_PER_YUAN = 100;
+    private static final DateTimeFormatter LOG_TIME_FMT = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
     private final MemberLevelMapper levelMapper;
     private final UserMemberMapper memberMapper;
+    private final MemberGrowthLogMapper logMapper;
+    private final UserMapper userMapper;
 
     @Override
     public MemberVO myMember(Long userId) {
@@ -61,6 +73,7 @@ public class MemberServiceImpl implements MemberService {
         }
         // 签到也可能升级，按最新成长值重算一次等级
         refreshLevel(memberMapper.selectById(userId));
+        writeLog(userId, "SIGNIN", SIGNIN_GROWTH, SIGNIN_POINTS, "每日签到");
         return toVO(memberMapper.selectById(userId));
     }
 
@@ -84,8 +97,11 @@ public class MemberServiceImpl implements MemberService {
         }
         try {
             ensure(userId, 0, 0);
-            memberMapper.addGrowth(userId, growth, Math.max(points, 0));
+            int p = Math.max(points, 0);
+            memberMapper.addGrowth(userId, growth, p);
             refreshLevel(memberMapper.selectById(userId));
+            // 订单服务传的是实付金额，1 元 = 1 成长值；流水标题按 growth 展示
+            writeLog(userId, "CONSUME", growth, p, "购物消费 ¥" + growth);
             return true;
         } catch (Exception e) {
             log.warn("累加成长值失败: userId={}, growth={}, {}", userId, growth, e.getMessage());
@@ -95,7 +111,70 @@ public class MemberServiceImpl implements MemberService {
 
     @Override
     public void initMember(Long userId) {
-        ensure(userId, REGISTER_GROWTH, REGISTER_POINTS);
+        UserMember m = ensure(userId, REGISTER_GROWTH, REGISTER_POINTS);
+        // ensure 对老账号是幂等的（已存在就不加成长值），只有新账号才记新人礼流水
+        if (m != null && m.getGrowth() != null && m.getGrowth() == REGISTER_GROWTH) {
+            writeLog(userId, "REGISTER", REGISTER_GROWTH, REGISTER_POINTS, "新人注册礼");
+        }
+    }
+
+    @Override
+    public List<MemberLogVO> logs(Long userId, int limit) {
+        if (userId == null) {
+            return Collections.emptyList();
+        }
+        int size = limit <= 0 ? 12 : Math.min(limit, 50);
+        List<MemberGrowthLog> rows = logMapper.selectList(Wrappers.<MemberGrowthLog>lambdaQuery()
+                .eq(MemberGrowthLog::getUserId, userId)
+                .orderByDesc(MemberGrowthLog::getId)
+                .last("limit " + size));
+        return rows.stream().map(r -> {
+            MemberLogVO vo = new MemberLogVO();
+            vo.setType(r.getType());
+            vo.setGrowth(r.getGrowth());
+            vo.setPoints(r.getPoints());
+            vo.setTitle(r.getTitle());
+            vo.setTime(r.getCreateTime() == null ? "" : r.getCreateTime().format(LOG_TIME_FMT));
+            return vo;
+        }).collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public BigDecimal redeem(Long userId, int points) {
+        ensure(userId, 0, 0);
+        if (points < POINTS_PER_YUAN || points % POINTS_PER_YUAN != 0) {
+            throw new BizException("兑换积分必须是 " + POINTS_PER_YUAN + " 的整数倍，且不少于 " + POINTS_PER_YUAN + " 分");
+        }
+        // 先条件扣积分，失败说明积分不够；扣成功再走 UserMapper 的数据库侧加余额
+        if (memberMapper.deductPoints(userId, points) <= 0) {
+            throw new BizException("积分不足，暂时无法兑换");
+        }
+        BigDecimal amount = BigDecimal.valueOf(points)
+                .divide(BigDecimal.valueOf(POINTS_PER_YUAN), 2, RoundingMode.HALF_UP);
+        User user = userMapper.selectById(userId);
+        if (user == null || !"正常".equals(user.getStatus())) {
+            throw new BizException("账号状态异常，暂时无法兑换");
+        }
+        userMapper.rechargeBalance(userId, amount);
+        writeLog(userId, "REDEEM", 0, -points, "兑换余额 ¥" + amount.toPlainString());
+        return amount;
+    }
+
+    /** 记一笔流水；流水失败只记日志，不影响主流程（签到/消费/兑换的业务结果已经落库） */
+    private void writeLog(Long userId, String type, int growth, int points, String title) {
+        try {
+            MemberGrowthLog l = new MemberGrowthLog();
+            l.setUserId(userId);
+            l.setType(type);
+            l.setGrowth(growth);
+            l.setPoints(points);
+            l.setTitle(title);
+            l.setCreateTime(LocalDateTime.now());
+            logMapper.insert(l);
+        } catch (Exception e) {
+            log.warn("会员流水写入失败: userId={}, type={}, {}", userId, type, e.getMessage());
+        }
     }
 
     /** 懒初始化：历史账号第一次进会员中心时自动建记录，不用跑数据迁移 */

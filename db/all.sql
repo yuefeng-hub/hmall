@@ -267,3 +267,15 @@ CREATE TABLE IF NOT EXISTS user_member (
     create_time DATETIME      NOT NULL,
     update_time DATETIME      NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 成长值/积分流水
+CREATE TABLE IF NOT EXISTS member_growth_log (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT        NOT NULL,
+    type        VARCHAR(16)   NOT NULL COMMENT 'REGISTER/SIGNIN/CONSUME/REDEEM',
+    growth      INT           NOT NULL DEFAULT 0,
+    points      INT           NOT NULL DEFAULT 0,
+    title       VARCHAR(64)   NOT NULL,
+    create_time DATETIME      NOT NULL,
+    KEY idx_growth_log_user (user_id, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

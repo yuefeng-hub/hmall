@@ -81,8 +81,22 @@
         </div>
       </div>
       <button class="btn small primary" id="signinBtn">今日签到</button>
+      <div class="m-redeem">
+        <div class="m-redeem-title"><span>积分兑换余额</span><span>100 积分 = ¥1</span></div>
+        <div class="m-redeem-row">
+          <input type="number" id="redeemPoints" min="100" step="100" value="100" placeholder="100 的整数倍">
+          <button class="btn small" id="redeemBtn">兑换</button>
+        </div>
+        <p class="m-hint">兑换后余额立即到账，可用于下单支付</p>
+      </div>
     </section>
   </div>
+
+  <!-- 成长记录 -->
+  <section class="m-panel glass m-logs">
+    <h2><i>&#128214;</i> 成长记录</h2>
+    <div class="m-log-list" id="logList"><div class="m-log-empty">暂无记录</div></div>
+  </section>
 
   <!-- 等级权益 -->
   <section class="m-panel glass m-levels">

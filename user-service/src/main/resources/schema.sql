@@ -74,7 +74,7 @@ INSERT INTO member_level (level_id, name, min_growth, discount, color, icon, ben
 SELECT 4, '钻石会员', 2000, 0.85, '#7c5cff', '◆', '全场85折|免运费|VIP客服|新品优先购|生日礼包'
 WHERE NOT EXISTS (SELECT 1 FROM member_level WHERE level_id = 4);
 
--- 用户会员状态：growth 累计只增不减（升级后不降级），points 可用于后续兑换
+-- 用户会员状态：growth 累计只增不减（升级后不降级），points 可用于兑换余额
 CREATE TABLE IF NOT EXISTS user_member (
     user_id     BIGINT PRIMARY KEY,
     level_id    INT           NOT NULL DEFAULT 1,
@@ -85,3 +85,15 @@ CREATE TABLE IF NOT EXISTS user_member (
     create_time TIMESTAMP     NOT NULL,
     update_time TIMESTAMP     NOT NULL
 );
+
+-- 成长值/积分流水：签到、消费、注册礼、积分兑换都记一笔，会员中心展示「成长记录」
+CREATE TABLE IF NOT EXISTS member_growth_log (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id     BIGINT        NOT NULL,
+    type        VARCHAR(16)   NOT NULL,
+    growth      INT           NOT NULL DEFAULT 0,
+    points      INT           NOT NULL DEFAULT 0,
+    title       VARCHAR(64)   NOT NULL,
+    create_time TIMESTAMP     NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_growth_log_user ON member_growth_log (user_id, id);

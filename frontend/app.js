@@ -9,7 +9,8 @@ const state = {
   qtySel: {},          // 商品卡片上选中的数量
   category: '',        // 当前筛选的分类，空 = 全部
   keyword: '',         // 当前搜索词
-  seckills: []         // 进行中的秒杀活动
+  seckills: [],        // 进行中的秒杀活动
+  discount: 1          // 当前用户会员折扣，由 refreshBalance 填充；1 = 无折扣
 };
 
 // 图片兜底与三级降级统一在 session.js 里实现：Hmall.pic / picAttr / picFallback
@@ -152,6 +153,7 @@ function renderProducts() {
       </div>
       <div class="gd-body">
         <div class="gd-price"><i>¥</i>${money(p.price)}<em>${soldOut ? '暂时缺货' : '现货 · 库存 ' + p.stock}</em></div>
+        ${state.discount < 1 ? `<div class="gd-member-price">会员价 <b>¥${money(Number(p.price) * state.discount)}</b><span>省 ¥${money(Number(p.price) * (1 - state.discount))}</span></div>` : ''}
         <div class="gd-name" title="${esc(p.name)}">${esc(p.name)}</div>
         <div class="gd-sub" title="${esc(p.subtitle || '')}">${esc(p.subtitle || '')}</div>
         <div class="gd-meta"><span>已售 ${wan(p.sales)}</span><span>${wan(p.commentCount)} 条评价</span></div>
@@ -735,13 +737,18 @@ async function refreshBalance() {
   const s = Hmall.get();
   if (s) { s.balance = user.balance; Hmall.set(s); }
 
-  // 用户卡上的会员等级标签；会员接口异常时保持默认文案，不影响主页
+  // 用户卡上的会员等级标签 + 商品卡会员价；会员接口异常时保持默认文案，不影响主页
   try {
     const m = await request(API.user, '/members/me');
     const lv = document.getElementById('ucLevel');
     if (lv) {
       const d = Number(m.discount || 1).toFixed(2).replace(/0$/, '');
       lv.textContent = (m.levelName || '普通会员') + ' ' + d + '折';
+    }
+    const discount = Number(m.discount || 1);
+    if (discount !== state.discount) {
+      state.discount = discount;
+      renderProducts();
     }
   } catch (e) { /* 忽略 */ }
 }

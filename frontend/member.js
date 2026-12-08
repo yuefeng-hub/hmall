@@ -84,6 +84,30 @@
     renderLevels(color);
   }
 
+  function renderLogs(list) {
+    if (!list || !list.length) {
+      $('logList').innerHTML = '<div class="m-log-empty">还没有成长记录，签到或下一单就有了</div>';
+      return;
+    }
+    var typeIcon = { REGISTER: '🎁', SIGNIN: '📅', CONSUME: '🛍️', REDEEM: '💰' };
+    $('logList').innerHTML = list.map(function (l) {
+      var bits = [];
+      if (l.growth) bits.push('+' + l.growth + ' 成长值');
+      if (l.points) bits.push((l.points > 0 ? '+' : '') + l.points + ' 积分');
+      return '<div class="m-log-row">' +
+        '<span class="m-log-icon">' + (typeIcon[l.type] || '•') + '</span>' +
+        '<span class="m-log-title">' + esc(l.title) + '</span>' +
+        '<span class="m-log-delta">' + (bits.join(' · ') || '—') + '</span>' +
+        '<span class="m-log-time">' + esc(l.time) + '</span></div>';
+    }).join('');
+  }
+
+  async function loadLogs() {
+    try {
+      renderLogs(await Hmall.api(userApi, '/members/logs?limit=12'));
+    } catch (e) { /* 流水失败不影响主页面 */ }
+  }
+
   async function load() {
     try {
       var res = await Promise.all([
@@ -93,6 +117,7 @@
       me = res[0];
       levels = res[1] || [];
       render();
+      loadLogs();
     } catch (e) {
       Hmall.toast('会员信息加载失败：' + e.message);
     }
@@ -105,11 +130,33 @@
     try {
       me = await Hmall.api(userApi, '/members/signin', { method: 'POST' });
       render();
+      loadLogs();
       Hmall.toast('签到成功！+10 成长值 +10 积分');
     } catch (e) {
       Hmall.toast(e.message || '签到失败');
       btn.disabled = false;
       btn.textContent = '今日签到 +10';
+    }
+  });
+
+  $('redeemBtn').addEventListener('click', async function () {
+    var btn = this;
+    var pts = Number($('redeemPoints').value || 0);
+    if (!pts || pts < 100 || pts % 100 !== 0) {
+      Hmall.toast('请输入 100 的整数倍积分');
+      return;
+    }
+    btn.disabled = true;
+    try {
+      var amount = await Hmall.api(userApi, '/members/redeem?points=' + pts, { method: 'POST' });
+      me = await Hmall.api(userApi, '/members/me');
+      render();
+      loadLogs();
+      Hmall.toast('兑换成功！¥' + Number(amount).toFixed(2) + ' 已到账');
+    } catch (e) {
+      Hmall.toast(e.message || '兑换失败');
+    } finally {
+      btn.disabled = false;
     }
   });
 

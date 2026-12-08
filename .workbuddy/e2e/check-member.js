@@ -83,6 +83,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     levelCards: document.querySelectorAll('.m-lv-card').length,
     activeCards: document.querySelectorAll('.m-lv-card.active').length,
     signinBtn: document.getElementById('signinBtn').textContent,
+    logRows: document.querySelectorAll('.m-log-row').length,
+    redeemBox: !!document.getElementById('redeemBtn'),
     overflowX: document.documentElement.scrollWidth > innerWidth
   })`);
   console.log('[会员中心·桌面]', JSON.stringify(desktop));
@@ -105,8 +107,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   await rpc(ws, id++, 'Page.navigate', { url: APP + '/index.html' });
   await sleep(3200);
-  const home = await evaluate(`({ ucLevel: document.getElementById('ucLevel').textContent })`);
-  console.log('[首页用户卡]', JSON.stringify(home));
+  const home = await evaluate(`({
+    ucLevel: document.getElementById('ucLevel').textContent,
+    memberPrices: document.querySelectorAll('.gd-member-price').length,
+    firstMemberPrice: (document.querySelector('.gd-member-price') || {}).innerText || ''
+  })`);
+  console.log('[首页用户卡 + 会员价]', JSON.stringify(home));
 
   await evaluate(`document.querySelector('[data-nav=orders]').click(); 'ok'`);
   await sleep(1600);
