@@ -9,7 +9,8 @@ const APP = 'http://127.0.0.1:8090';
 // 指向平移端口起的那套实例（18081~18085），避免动到 IDEA 里正在跑的 8081~8085。
 // 要测默认端口那套就 E2E_BASE=8080（前端会把请求打到 8081~8085）
 const BACKEND_BASE = process.env.E2E_BASE || '18080';
-const USER_LOG = 'D:/CUBE/hmall/logs/user.log';
+// 降级取码日志：start-services.bat 写 user.out.log，会话里 nohup 那套写 user.log，两个都要认
+const USER_LOGS = ['D:/CUBE/hmall/logs/user.out.log', 'D:/CUBE/hmall/logs/user.log'];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -22,11 +23,22 @@ function check(name, ok, detail) {
 /** 从 user-service 日志里取出某个邮箱最近一次验证码（降级模式专用）。
  *  注意不能只按最后一行取：MyBatis 的 Parameters 行里也可能带邮箱。 */
 function codeFromLog(email) {
-  const lines = fs.readFileSync(USER_LOG, 'utf8').split('\n')
-    .filter((l) => l.indexOf(email) >= 0 && /code=\d{6}/.test(l));
-  if (!lines.length) return null;
-  const m = lines[lines.length - 1].match(/code=(\d{6})/);
-  return m ? m[1] : null;
+  let latest = null;
+  let stamp = -1;
+  for (const file of USER_LOGS) {
+    if (!fs.existsSync(file)) continue;
+    const lines = fs.readFileSync(file, 'utf8').split('\n')
+      .filter((l) => l.indexOf(email) >= 0 && /code=\d{6}/.test(l));
+    if (!lines.length) continue;
+    // 两个日志可能都有历史码，取时间上最近的那条
+    const mtime = fs.statSync(file).mtimeMs;
+    if (mtime >= stamp) {
+      stamp = mtime;
+      const hit = lines[lines.length - 1].match(/code=(\d{6})/);
+      latest = hit ? hit[1] : null;
+    }
+  }
+  return latest;
 }
 
 async function findTarget() {
@@ -297,7 +309,16 @@ const fill = (id, val) => `(function(){ var el=document.getElementById('${id}');
     empty: !!document.querySelector('#orderList .empty')
   })`);
   check('订单列表从后端读到记录', s.cards >= 1 && !s.empty, s.cards + ' 条');
-  check('卡片显示商品名与金额', /小米 14 Pro/.test(s.text) && /3999/.test(s.text), s.text.slice(0, 56));
+  // 会员折扣会随等级变（1.00/0.95/0.90/0.85），卡片显示的是折后价，不能写死 3999。
+  // 从页面现取折扣算期望值，既验证金额来自后端也兼容任意等级。
+  const disc = await cdp.eval(`(async function(){
+    var m = await Hmall.api(Hmall.API.user, '/members/me');
+    return Number(m.discount || 1);
+  })()`, true);
+  const expectTotal = (3999 * disc).toFixed(2);
+  check('卡片显示商品名与会员折后金额',
+    /小米 14 Pro/.test(s.text) && s.text.indexOf(expectTotal) >= 0,
+    s.text.slice(0, 56) + '（期望 ' + expectTotal + '）');
   check('订单状态为待支付', /待支付/.test(s.text), '');
 
   await cdp.eval(`(function(){

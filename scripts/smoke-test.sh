@@ -15,6 +15,10 @@ USER=${5:-8085}
 UID_HEAD="X-User-Id: 1"
 
 echo "===== 0. 预备：保证测试账号余额够支付（文件库持久化后重复跑也不会失败） ====="
+# 会员折扣随等级变化（1.00/0.95/0.90/0.85），金额断言要按当前折扣算期望值，
+# 不能写死原价——用户升级后再跑回归会误报「数量被当成 1」
+DISCOUNT=$(curl -s --noproxy '*' -H "$UID_HEAD" "http://localhost:${USER}/members/discount")
+echo "测试账号当前会员折扣 = ${DISCOUNT}"
 BAL0=$(curl -s --noproxy '*' "http://localhost:${USER}/users/1" | python3 -c 'import sys,json;print(float(json.load(sys.stdin)["balance"]))')
 if python3 -c "import sys; sys.exit(0 if ${BAL0} < 6000 else 1)"; then
   NEED=$(python3 -c "print(int(6000 - ${BAL0}))")
@@ -47,9 +51,10 @@ ORDER_JSON=$(curl -s -X POST "http://localhost:${ORDER}/orders" -H "$UID_HEAD" -
 echo "$ORDER_JSON" | python3 -m json.tool
 ORDER_ID=$(echo "$ORDER_JSON" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
 TOTAL=$(echo "$ORDER_JSON" | python3 -c 'import sys,json;print(json.load(sys.stdin)["totalFee"])')
-echo "订单号 = ${ORDER_ID}，金额 = ${TOTAL}（应为 3999 + 599*2 = 5197）"
-python3 -c "import sys; sys.exit(0 if abs(float('${TOTAL}') - 5197) < 0.001 else 1)" \
-  || { echo "！下单金额没有按购物车数量计算（数量被当成 1 了）"; exit 1; }
+EXPECT=$(python3 -c "print(round((3999 + 599*2) * float('${DISCOUNT}'), 2))")
+echo "订单号 = ${ORDER_ID}，金额 = ${TOTAL}（应为 (3999 + 599*2) × ${DISCOUNT} = ${EXPECT}）"
+python3 -c "import sys; sys.exit(0 if abs(float('${TOTAL}') - float('${EXPECT}')) < 0.02 else 1)" \
+  || { echo "！下单金额没有按购物车数量与会员折扣计算（数量被当成 1 了？）"; exit 1; }
 echo "$ORDER_JSON" | python3 -c "
 import sys, json
 m = {d['itemId']: d['num'] for d in json.load(sys.stdin)['details']}
@@ -220,7 +225,7 @@ echo "$LEGACY" | python3 -c "
 import sys, json
 o = json.load(sys.stdin)
 print('兼容下单: id=%s 金额=%s 明细数量=%s' % (o['id'], o['totalFee'], [d['num'] for d in o['details']]))
-assert abs(float(o['totalFee']) - 329) < 0.001, '旧格式金额不对'
+assert abs(float(o['totalFee']) - 329 * float('${DISCOUNT}')) < 0.02, '旧格式金额不对（未计入会员折扣）'
 assert o['details'][0]['num'] == 1, '旧格式数量应为 1'
 "
 LEGACY_ID=$(echo "$LEGACY" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
@@ -240,9 +245,15 @@ echo "商品总数=${COUNT} 一级分类=${CATS} 关键词「华为」=${HUAWEI}
 [ "$HOUSE" -eq 8 ] || { echo "！分类筛选没生效"; exit 1; }
 
 echo "===== 25. 邮箱验证码：发码限流、注册、一码一用、验证码登录 ====="
-# 日志里取码的路径：脚本可能在项目根，也可能被别处调用
+# 日志里取码的路径：脚本可能在项目根，也可能被别处调用。
+# start-services.bat 写的是 logs/user.out.log，而 run_in_background 那套写 logs/user.log，
+# 两个都要认，否则降级模式下取不到码、第 25 段必挂。
 USER_LOG="${USER_LOG:-logs/user.log}"
 [ -f "$USER_LOG" ] || USER_LOG="$(cd "$(dirname "$0")/.." && pwd)/logs/user.log"
+if [ ! -f "$USER_LOG" ] || ! grep -q "code=" "$USER_LOG" 2>/dev/null; then
+  ALT="$(cd "$(dirname "$0")/.." && pwd)/logs/user.out.log"
+  [ -f "$ALT" ] && USER_LOG="$ALT"
+fi
 [ -f "$USER_LOG" ] || { echo "！找不到 user-service 日志 $USER_LOG"; exit 1; }
 
 STAMP=$(date +%s)$RANDOM
